@@ -1,0 +1,30 @@
+# S8: lets the experiment act as a bot (github-actions[bot]) in the throwaway
+# repository: open a pull request, or approve one. Not used anywhere else.
+name: gee-spike-bot
+on:
+  workflow_dispatch:
+    inputs:
+      action: { description: "open-pr or approve", required: true }
+      branch: { description: "branch to create (open-pr)", required: false }
+      pr: { description: "pull request number (approve)", required: false }
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  act:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - if: inputs.action == 'open-pr'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "${{ inputs.branch }}"
+          echo "${{ inputs.branch }} $(date -u +%s)" > "${{ inputs.branch }}.txt"
+          git add . && git commit -m "bot change on ${{ inputs.branch }}"
+          git push origin "${{ inputs.branch }}"
+          gh pr create --base main --head "${{ inputs.branch }}" --title "bot: ${{ inputs.branch }}" --body "S8 probe"
+      - if: inputs.action == 'approve'
+        run: gh pr review "${{ inputs.pr }}" --approve --body "approved by the bot"
